@@ -24,7 +24,7 @@ Text version:
                                                             
  docker compose up
  ┌──────────────────────────────────────────────────────────────────────────────┐
- │  api :4000 ──(SQL/TLS)──► Supabase Postgres (hosted)                          │
+ │  api :4000 ──(SQL)──► db :5432 (local Postgres, real migrations + demo data)  │
  │   │  /metrics ◄── scrape every 5s ── prometheus :9090 (alert.rules.yml)       │
  │   │  stdout JSON logs ──► alloy (Docker socket) ──push──► loki :3100          │
  │   └──────────────────────────────────────────────┐                            │
@@ -50,27 +50,27 @@ on every line. 2xx requests are logged as `info`, 4xx as `warn`, 5xx as `error`.
 
 Requirements: **Docker Desktop** (with WSL 2 on Windows) and **Node.js 22** (only for tests and the traffic script).
 
-1. Create the API settings file. The values (Supabase URL and database connection) are not in
-   git on purpose:
+No settings file or secret is needed: Compose starts its own PostgreSQL (`db`), applies the
+application's real migrations from `app/drizzle/` and loads demo events (`db/init/`).
+
+1. Clone and start everything (database, API, Prometheus, Loki, Alloy, Grafana):
 
    ```bash
-   cp app/.env.example app/.env     # then fill in SUPABASE_URL, DATABASE_URL, FRONTEND_ORIGIN
-   ```
-
-2. Start the API, Prometheus, Loki, Alloy and Grafana:
-
-   ```bash
+   git clone https://github.com/EslamElshazly/natureguard-deploy.git
+   cd natureguard-deploy
    docker compose up -d --build
-   docker compose ps                 # all five services should be "running"
+   docker compose ps                 # six services; db and natureguard-api show "healthy"
    ```
 
-3. Generate traffic (normal requests, 4xx, a few 500s and slow requests):
+   The first start takes a minute or two (image downloads and the TypeScript build).
+
+2. Generate traffic (normal requests, 4xx, a few 500s and slow requests):
 
    ```bash
    node scripts/traffic.mjs 300
    ```
 
-4. Look at the results:
+3. Look at the results:
 
    | What | URL |
    | --- | --- |
@@ -80,7 +80,16 @@ Requirements: **Docker Desktop** (with WSL 2 on Windows) and **Node.js 22** (onl
    | **Grafana dashboard** (admin / admin) | http://localhost:3001 → Dashboards → ESOF401 → *NatureGuard API* |
    | Logs in Grafana | Explore → Loki → `{container="natureguard-api", level="error"}` |
 
-5. Stop: `docker compose down` (add `-v` to also delete the stored metrics and logs).
+4. Stop: `docker compose down` (add `-v` to also delete the database, metrics and logs).
+
+### Optional: use the hosted Supabase database
+
+The live NatureGuard site uses Supabase. To point the API there instead of the local database,
+fill in `app/.env` (from `app/.env.example`; it is never committed) and run:
+
+```bash
+docker compose --env-file app/.env -f docker-compose.yml -f docker-compose.supabase.yml up -d --build
+```
 
 ## Tests
 
