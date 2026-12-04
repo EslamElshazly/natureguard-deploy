@@ -15,6 +15,10 @@ originally written for my graduation project) and adds the deployment and observ
 
 ## Architecture
 
+![Architecture diagram](docs/architecture.png)
+
+Text version:
+
 ```
  git push ──► GitHub Actions: build ─► test ─► package ─► ghcr.io/<owner>/natureguard-api
                                                             
