@@ -3,12 +3,39 @@
 # Start everything with:  docker compose up -d --build
 
 services:
+  # Local demo database: PostgreSQL with the application's real migrations and demo events.
+  # Created on first start from db/init; no hosted service or secret is needed.
+  db:
+    image: postgres:17-alpine
+    container_name: natureguard-db
+    environment:
+      POSTGRES_DB: natureguard
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: local-demo-only      # local container, not reachable from outside
+      APP_DB_PASSWORD: local-demo-only
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+      - ./app/drizzle:/migrations:ro
+      - ./app/scripts/seed-demo.sql:/seed/seed-demo.sql:ro
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d natureguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
   api:
     build: ./app
     image: natureguard-api:local
     container_name: natureguard-api
-    env_file: ./app/.env            # real values stay on the machine, never in git
     environment:
+      # Default: the local demo database above. To use the hosted Supabase database
+      # instead, see docker-compose.supabase.yml.
+      DATABASE_URL: postgresql://natureguard_app:local-demo-only@db:5432/natureguard
+      DATABASE_SSL: "false"
+      SUPABASE_URL: https://example.supabase.co   # only used to verify sign-in tokens
+      FRONTEND_ORIGIN: http://localhost:3000
       NODE_ENV: production
       DEMO_MODE: "true"             # production settings, mock checkout allowed
       ENABLE_DEMO_ENDPOINTS: "true" # /demo/slow and /demo/error for the traffic script
@@ -18,6 +45,9 @@ services:
       - "4000:4000"
     labels:
       logging: "alloy"              # Alloy only ships logs from containers with this label
+    depends_on:
+      db:
+        condition: service_healthy  # start the API only when the database accepts connections
     restart: unless-stopped
 
   prometheus:
@@ -79,6 +109,7 @@ services:
     restart: unless-stopped
 
 volumes:
+  db-data:
   prometheus-data:
   loki-data:
   grafana-data:

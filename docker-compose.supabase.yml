@@ -1,0 +1,10 @@
+# Optional: run the API against the hosted Supabase database instead of the local demo one.
+#   docker compose --env-file app/.env -f docker-compose.yml -f docker-compose.supabase.yml up -d --build
+# The values come from app/.env (never committed); see app/.env.example.
+services:
+  api:
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in app/.env}
+      SUPABASE_URL: ${SUPABASE_URL:?set SUPABASE_URL in app/.env}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      DATABASE_SSL: "true"

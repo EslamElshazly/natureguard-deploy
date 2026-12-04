@@ -6,6 +6,8 @@ import { env } from "../config/env.js";
 import * as schema from "./schema.js";
 
 function sslOptions(): pg.ConnectionConfig["ssl"] {
+  // The local demo database in docker-compose runs on the private Docker network without TLS.
+  if (!env.DATABASE_SSL) return false;
   if (env.DATABASE_SSL_CA) {
     return { ca: readFileSync(env.DATABASE_SSL_CA, "utf8"), rejectUnauthorized: true };
   }

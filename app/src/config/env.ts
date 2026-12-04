@@ -15,6 +15,11 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url(),
   DATABASE_URL: z.string().startsWith("postgres"),
   DATABASE_SSL_CA: z.string().optional().default(""),
+  /** TLS to the database; "false" only for the local demo Postgres inside docker-compose. */
+  DATABASE_SSL: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
   PAYMENT_HOLD_MINUTES: z.coerce.number().int().min(1).max(240).default(30),
   ENABLE_MOCK_PAYMENTS: booleanString,
   /** Production API requests allowed per IP per minute. */
