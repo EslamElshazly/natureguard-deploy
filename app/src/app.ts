@@ -42,6 +42,14 @@ export function createApp() {
           return "info";
         },
         autoLogging: { ignore: (req) => req.url === "/metrics" || req.url === "/health" },
+        // Keep request logs short: method, URL and status only (no headers).
+        serializers: {
+          req: (req) => ({ id: req.id, method: req.method, url: req.url }),
+          res: (res) => ({ statusCode: res.statusCode }),
+        },
+        customSuccessMessage: (req, res, responseTime) =>
+          `${req.method} ${req.url} -> ${res.statusCode} in ${Math.round(responseTime)} ms`,
+        customErrorMessage: (req, res) => `${req.method} ${req.url} -> ${res.statusCode} failed`,
       }),
     );
   }
