@@ -1,0 +1,36 @@
+# Alert rules, evaluated by Prometheus every evaluation_interval.
+groups:
+  - name: natureguard-api
+    rules:
+      # The API stopped answering the /metrics scrape for 1 minute.
+      - alert: ApiDown
+        expr: up{job="natureguard-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "NatureGuard API is down"
+          description: "Prometheus could not scrape the API for more than 1 minute."
+
+      # More than 5% of requests ended with a 5xx error over the last 5 minutes.
+      - alert: HighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="natureguard-api", status_code=~"5.."}[5m]))
+            / sum(rate(http_requests_total{job="natureguard-api"}[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NatureGuard API error rate above 5%"
+          description: "{{ $value | humanizePercentage }} of requests are failing with 5xx."
+
+      # 95% of requests should finish within 1 second.
+      - alert: SlowResponses
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="natureguard-api"}[5m]))) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "NatureGuard API p95 response time above 1s"

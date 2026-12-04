@@ -1,0 +1,53 @@
+// Grafana Alloy: collects the API container's logs from Docker and pushes them to Loki.
+// ESOF401 - Eslam Ashraf Elshazly (20222022513)
+
+// 1. Find running containers through the Docker socket.
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+  // Only containers that carry the label logging=alloy (set on the api service).
+  filter {
+    name   = "label"
+    values = ["logging=alloy"]
+  }
+}
+
+// 2. Turn Docker metadata into Loki labels: container="natureguard-api", service="api".
+discovery.relabel "containers" {
+  targets = []
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex         = "/(.*)"
+    target_label  = "container"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+// 3. Read the log lines of the discovered containers.
+loki.source.docker "containers" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.containers.targets
+  relabel_rules = discovery.relabel.containers.rules
+  forward_to    = [loki.process.json.receiver]
+}
+
+// 4. The API writes JSON lines. Pull out "level" and make it a label, so Grafana can
+//    filter with {level="error"}. Other fields stay in the line and can be parsed with | json.
+loki.process "json" {
+  stage.json {
+    expressions = { level = "level", student_id = "student_id" }
+  }
+  stage.labels {
+    values = { level = "", student_id = "" }
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+// 5. Send the logs to Loki.
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

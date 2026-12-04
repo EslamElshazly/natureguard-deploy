@@ -1,0 +1,22 @@
+# Prometheus configuration - ESOF401, Eslam Ashraf Elshazly (20222022513)
+global:
+  scrape_interval: 5s        # how often Prometheus pulls metrics from each target
+  evaluation_interval: 15s   # how often alert rules are checked
+
+rule_files:
+  - /etc/prometheus/alert.rules.yml
+
+scrape_configs:
+  # The NatureGuard API exposes its metrics at http://api:4000/metrics
+  # ("api" is the service name in docker-compose.yml, resolved by Docker's internal DNS).
+  - job_name: natureguard-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:4000"]
+        labels:
+          environment: local-docker
+
+  # Prometheus also monitors itself.
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

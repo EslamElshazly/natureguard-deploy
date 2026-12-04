@@ -1,0 +1,14 @@
+# Grafana reads this file at startup and creates the data sources automatically.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy                # Grafana's server calls Prometheus, not the browser
+    url: http://prometheus:9090
+    isDefault: true
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
